@@ -96,3 +96,25 @@ func TestFallback(t *testing.T) {
 		t.Fatal(ip, err, calls)
 	}
 }
+
+func TestSources(t *testing.T) {
+	const router = "http://router/igd.xml"
+	for _, tc := range []struct {
+		mode, url, wantRouter string
+		external, invalid     bool
+	}{
+		{"", router, router, false, false},
+		{"", "", "", true, false},
+		{"upnp-fallback", router, router, true, false},
+		{"upnp", router, router, false, false},
+		{"external", router, "", true, false},
+		{"upnp", "", "", false, true},
+		{"upnp-fallback", "", "", false, true},
+		{"unknown", router, "", false, true},
+	} {
+		got, providers, err := sources(tc.mode, tc.url)
+		if (err != nil) != tc.invalid || got != tc.wantRouter || (len(providers) > 0) != tc.external {
+			t.Errorf("sources(%q, %q) = %q, %v, %v", tc.mode, tc.url, got, providers, err)
+		}
+	}
+}

@@ -11,6 +11,30 @@ import (
 	"time"
 )
 
+func sources(mode, router string) (string, []string, error) {
+	providers := []string{"https://api4.ipify.org", "https://ipinfo.io/ip"}
+	if mode == "" {
+		mode = "external"
+		if router != "" {
+			mode = "upnp"
+		}
+	}
+	switch mode {
+	case "external":
+		return "", providers, nil
+	case "upnp", "upnp-fallback":
+		if router == "" {
+			return "", nil, errors.New("IGD_URL required for UPnP")
+		}
+		if mode == "upnp" {
+			providers = nil
+		}
+		return router, providers, nil
+	default:
+		return "", nil, errors.New("set IP_SOURCE to upnp, external or upnp-fallback")
+	}
+}
+
 func detect(router string, providers []string) (string, error) {
 	if router != "" {
 		ip, err := routerIP(router)
@@ -52,20 +76,9 @@ func run() error {
 		}
 		return nil
 	}
-	router := os.Getenv("IGD_URL")
-	providers := []string{"https://api4.ipify.org", "https://ipinfo.io/ip"}
-	switch os.Getenv("IP_SOURCE") {
-	case "external":
-		router = ""
-	case "upnp", "upnp-fallback":
-		if router == "" {
-			return errors.New("IGD_URL required for UPnP")
-		}
-		if os.Getenv("IP_SOURCE") == "upnp" {
-			providers = nil
-		}
-	default:
-		return errors.New("set IP_SOURCE to upnp, external or upnp-fallback")
+	router, providers, err := sources(os.Getenv("IP_SOURCE"), os.Getenv("IGD_URL"))
+	if err != nil {
+		return err
 	}
 	if *check {
 		ip, err := detect(router, providers)

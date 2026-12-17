@@ -8,12 +8,14 @@ From a checkout, run these commands without a Cloudflare token. Replace the exam
 
 ```sh
 docker build -t cloudflare-ddns .
-docker run --rm -e IP_SOURCE=upnp \
+docker run --rm \
   -e IGD_URL=http://192.168.1.1:49000/igddesc.xml cloudflare-ddns -check-ip
-docker run --rm -e IP_SOURCE=external cloudflare-ddns -check-ip
+docker run --rm cloudflare-ddns -check-ip
 ```
 
-| IP_SOURCE (required) | Behavior |
+With `IGD_URL` set, the updater uses only UPnP by default. Without it, the updater uses external services. Set `IP_SOURCE` to override this behavior.
+
+| IP_SOURCE (optional) | Behavior |
 | --- | --- |
 | upnp | Read the router's public IPv4. Skip the update if the router is unreachable or returns an unusable address. |
 | external | Query api4.ipify.org over HTTPS, then ipinfo.io/ip if needed. |
@@ -37,7 +39,6 @@ services:
       - /tmp:uid=65532,gid=65532,mode=0700
     cap_drop: [ALL]
     environment:
-      IP_SOURCE: upnp
       IGD_URL: http://192.168.1.1:49000/igddesc.xml
       CLOUDFLARE_ZONE_ID: ${CLOUDFLARE_ZONE_ID:?}
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?}
