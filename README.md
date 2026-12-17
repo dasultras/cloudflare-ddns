@@ -1,33 +1,13 @@
-# cloudflare-ddns
+# Cloudflare DDNS
 
-Update existing Cloudflare DNS-only A records from a router's WAN address or an external IPv4 service. The image contains a static Go binary and CA certificates. It runs as UID 65532 on Linux amd64 and arm64.
+[![Build](https://github.com/dasultras/cloudflare-ddns/actions/workflows/image.yml/badge.svg)](https://github.com/dasultras/cloudflare-ddns/actions/workflows/image.yml)
+[![GHCR](https://img.shields.io/badge/GHCR-amd64%20%C2%B7%20arm64-24292f?logo=docker)](https://github.com/dasultras/cloudflare-ddns/pkgs/container/cloudflare-ddns)
 
-## Check the address first
+Keep Cloudflare A records in sync with your public IPv4. Read it from a UPnP router or an external service. Only changed addresses trigger writes.
 
-From a checkout, run these commands without a Cloudflare token. Replace the example address with your router's UPnP IGD device description URL.
+## Quick start
 
-```sh
-docker build -t cloudflare-ddns .
-docker run --rm \
-  -e IGD_URL=http://192.168.1.1:49000/igddesc.xml cloudflare-ddns -check-ip
-docker run --rm cloudflare-ddns -check-ip
-```
-
-With `IGD_URL` set, the updater uses only UPnP by default. Without it, the updater uses external services. Set `IP_SOURCE` to override this behavior.
-
-| IP_SOURCE (optional) | Behavior |
-| --- | --- |
-| upnp | Read the router's public IPv4. Skip the update if the router is unreachable or returns an unusable address. |
-| external | Query api4.ipify.org over HTTPS, then ipinfo.io/ip if needed. |
-| upnp-fallback | Try the router first, then the external services. |
-
-**For dual WAN, use `upnp` for a record tied to a specific uplink.** External services see the container's outbound address. During failover that may be another ISP or a VPN.
-
-The router modes require `IGD_URL`. The client reads the device description and calls GetExternalIPAddress on WANIPConnection v1/v2 or WANPPPConnection v1. The control URL must use the same hostname and scheme. There is no multicast discovery or port mapping. Only use a trusted LAN.
-
-## Run with Docker Compose
-
-Create a single DNS-only A record for each name in the same zone. Create a Cloudflare API token with DNS Edit restricted to that zone. Set the two Cloudflare variables in your deployment environment.
+Create **one DNS-only A record** per hostname in the same zone. Set the zone ID and an API token with **DNS Edit** scoped to that zone.
 
 ```yaml
 services:
@@ -35,23 +15,41 @@ services:
     image: ghcr.io/dasultras/cloudflare-ddns:latest
     restart: unless-stopped
     read_only: true
-    tmpfs:
-      - /tmp:uid=65532,gid=65532,mode=0700
+    tmpfs: ["/tmp:uid=65532,gid=65532,mode=0700"]
     cap_drop: [ALL]
     environment:
-      IGD_URL: http://192.168.1.1:49000/igddesc.xml
       CLOUDFLARE_ZONE_ID: ${CLOUDFLARE_ZONE_ID:?}
       CLOUDFLARE_API_TOKEN: ${CLOUDFLARE_API_TOKEN:?}
       DOMAINS: vpn.example.com
-      INTERVAL: 60s
 ```
 
-Separate multiple names with commas. The interval defaults to one minute and accepts Go durations from 30s to 24h. The first check runs immediately.
+Run `docker compose up -d`. Separate hostnames with commas. Checks run immediately and every minute (`INTERVAL` accepts `30s` to `24h`).
 
-Each cycle reads the current DNS values. Only changed addresses trigger a PATCH. The updater leaves missing, ambiguous or proxied records alone and logs errors as JSON. It never creates or deletes records. The health check requires a successful sync of every name within three intervals. A matching record counts as success.
+## IPv4 source
 
-## Development
+| Environment | Behavior |
+| --- | --- |
+| Default | Query ipify, then ipinfo.io if needed |
+| `IGD_URL` | Read the router via UPnP IGD. Skip updates on failure |
+| `IGD_URL` + `IP_SOURCE=upnp-fallback` | Try the router, then external services |
 
-Run `go test ./...` and `go vet ./...`. Tests use local HTTP servers. Pushes to main publish images tagged `latest` and `sha-<full commit SHA>`.
+**Dual WAN** · Set only `IGD_URL` to keep a hostname tied to one uplink. External services see whichever connection carries the request.
+
+Test your router's device description URL without a token or DNS changes.
+
+```sh
+docker run --rm -e IGD_URL=http://192.168.1.1:49000/igddesc.xml \
+  ghcr.io/dasultras/cloudflare-ddns:latest -check-ip
+```
+
+<details>
+<summary>Operations & releases</summary>
+
+- Use a trusted LAN. The client supports WANIPConnection v1/v2 and WANPPPConnection v1. It never opens ports.
+- Force a source with `IP_SOURCE=external` or `IP_SOURCE=upnp`. UPnP requires `IGD_URL`.
+- Missing, duplicate and proxied records stay untouched. Check JSON logs if any name fails to sync for three intervals.
+- `main` publishes `latest` and `sha-<commit>`. Merge the Release Please PR to publish a [versioned release](https://github.com/dasultras/cloudflare-ddns/releases) and matching image tag.
+
+</details>
 
 Inspired by [oznu/docker-cloudflare-ddns](https://github.com/oznu/docker-cloudflare-ddns).
