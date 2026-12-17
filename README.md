@@ -1,6 +1,6 @@
 # Cloudflare DDNS
 
-[![Build](https://github.com/dasultras/cloudflare-ddns/actions/workflows/image.yml/badge.svg)](https://github.com/dasultras/cloudflare-ddns/actions/workflows/image.yml)
+[![Build](https://github.com/dasultras/cloudflare-ddns/actions/workflows/ci.yml/badge.svg)](https://github.com/dasultras/cloudflare-ddns/actions/workflows/ci.yml)
 [![GHCR](https://img.shields.io/badge/GHCR-amd64%20%C2%B7%20arm64-24292f?logo=docker)](https://github.com/dasultras/cloudflare-ddns/pkgs/container/cloudflare-ddns)
 
 Keep Cloudflare A records in sync with your public IPv4. Read it from a UPnP router or an external service. Only changed addresses trigger writes.
@@ -48,7 +48,8 @@ docker run --rm -e IGD_URL=http://192.168.1.1:49000/igddesc.xml \
 - Use a trusted LAN. The client supports WANIPConnection v1/v2 and WANPPPConnection v1. It never opens ports.
 - Force a source with `IP_SOURCE=external` or `IP_SOURCE=upnp`. UPnP requires `IGD_URL`.
 - Missing, duplicate and proxied records stay untouched. Check JSON logs if any name fails to sync for three intervals.
-- `main` publishes `latest` and `sha-<commit>`. Merge the Release Please PR to publish a [versioned release](https://github.com/dasultras/cloudflare-ddns/releases) and matching image tag.
+- Pushes to `main` publish `main` and `sha-<short SHA>`. Manual builds on `main` publish `dev` and `dev-<short SHA>`.
+- Merge the Release Please PR for a [stable release](https://github.com/dasultras/cloudflare-ddns/releases). For example, `v1.2.3` publishes `1.2.3`, `1.2`, `1` and `latest`.
 
 </details>
 
